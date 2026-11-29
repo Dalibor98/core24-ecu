@@ -80,9 +80,11 @@
         <h2>3. Your file</h2>
         <div class="field">
             <label asp-for="Files">ECU file(s)</label>
-            <input asp-for="Files" type="file" multiple accept="@string.Join(",", Model.Uploads.AllowedExtensions)" required>
+            @* No accept=".bin,.ori" on purpose: phones turn it into file types they don't know, and their
+               file pickers then grey out every ECU file. The server checks the extension and the content anyway. *@
+            <input asp-for="Files" type="file" multiple required>
             <p class="hint">
-                Up to @Model.Uploads.MaxFiles files, @(Model.Uploads.MaxFileBytes / 1024 / 1024) MB each. Keep the file name your tool gave it
+                @string.Join(" or ", Model.Uploads.AllowedExtensions) files, up to @Model.Uploads.MaxFiles files, @(Model.Uploads.MaxFileBytes / 1024 / 1024) MB each. Keep the file name your tool gave it
                 (e.g. <span class="mono">WDB963…_MCM2_PFLASH+DFLASH_…_OBD.bin</span>): we read the VIN and ECU type from it and check the file arrived undamaged.
             </p>
             <p class="hint" data-show-for="@OrderType.SpecialRequest">

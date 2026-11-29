@@ -143,6 +143,17 @@ public class OrderFlowTests : IDisposable
     }
 
     [Fact]
+    public async Task File_picker_does_not_filter_by_extension()
+    {
+        // accept=".bin,.ori" made phone file pickers grey out every ECU file (BUGS #22).
+        var page = await app.Browser().GetStringAsync("/order/new");
+        var input = System.Text.RegularExpressions.Regex.Match(page, "<input[^>]*type=\"file\"[^>]*>").Value;
+        Assert.NotEmpty(input);
+        Assert.DoesNotContain("accept=", input);
+        Assert.Contains(".bin or .ori files", page); // the hint names the allowed types instead
+    }
+
+    [Fact]
     public async Task Account_menu_knows_who_is_logged_in()
     {
         var browser = app.Browser();

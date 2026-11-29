@@ -61,8 +61,34 @@ h3{font-size:21px;line-height:1.05;font-weight:800;font-stretch:112%}
 .stage{position:sticky;top:0;height:100vh;overflow:hidden;background:radial-gradient(110% 90% at 66% 46%,#0e151c 0%,var(--ink) 62%)}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block}
 .vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 100% at 64% 46%,transparent 55%,rgba(3,4,6,.8) 100%),linear-gradient(90deg,rgba(6,8,11,.8) 0%,rgba(6,8,11,.35) 30%,transparent 50%)}
-.no-gl #gl{display:none}
-.no-gl .stage{background:radial-gradient(60% 50% at 66% 46%,rgba(56,212,255,.14),transparent 70%),var(--ink)}
+/* Performance modes, set on <html> by the script: fx-full (everything), fx-lite (lighter 3D),
+   fx-static (no 3D: pre-rendered pictures of the same scene that blend into each other as you scroll) */
+.fx-static #gl,.fx-static .callouts{display:none}
+.fx-static .stage{background:radial-gradient(60% 50% at 66% 46%,rgba(56,212,255,.14),transparent 70%),var(--ink)}
+.stills{position:absolute;inset:0;display:none;overflow:hidden}
+.fx-static .stills{display:block}
+.stills picture{position:absolute;inset:0;opacity:0;visibility:hidden;transform-origin:66% 50%;will-change:opacity,transform}
+.stills picture:first-child{opacity:1;visibility:visible}
+.stills img{display:block;width:100%;height:100%;object-fit:cover;object-position:70% 50%}
+/* a thin scan line crosses the screen while one picture blends into the next */
+.sweep{position:absolute;inset:0;opacity:0;visibility:hidden;will-change:transform,opacity;--sw:var(--scan)}
+.sweep::before{content:"";position:absolute;top:0;bottom:0;left:0;width:2px;background:var(--sw);box-shadow:0 0 22px 5px var(--sw)}
+.sweep::after{content:"";position:absolute;top:0;bottom:0;right:100%;width:min(30vw,360px);background:linear-gradient(90deg,transparent,var(--sw));opacity:.12}
+/* the blurred glass behind the nav is expensive to redraw over a moving 3D scene */
+html:not(.fx-full) .nav ul,html:not(.fx-full) .menu summary{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(8,11,15,.92)}
+
+/* animation on/off switch, shown while the 3D story is on screen */
+.motion{position:fixed;right:var(--gutter);bottom:calc(env(safe-area-inset-bottom,0px) + 18px);z-index:20;display:flex;align-items:center;gap:10px;height:36px;padding:0 14px 0 9px;border:1px solid var(--line-2);border-radius:999px;background:rgba(8,11,15,.88);color:var(--soft);font:500 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:opacity .3s,border-color .2s,color .2s}
+.motion:hover{border-color:var(--steel);color:var(--text)}
+.motion i{position:relative;flex:none;width:28px;height:16px;border-radius:8px;background:var(--line-2);transition:background .2s}
+.motion i::after{content:"";position:absolute;left:3px;top:3px;width:10px;height:10px;border-radius:50%;background:var(--steel);transition:transform .2s,background .2s}
+.motion[aria-checked=true] i{background:rgba(56,212,255,.28)}
+.motion[aria-checked=true] i::after{transform:translateX(12px);background:var(--scan)}
+.motion[aria-busy=true]{cursor:progress}
+.motion.note{border-color:var(--heat);color:var(--text)}
+.motion.away{opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
+.foot-link{padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.foot-link:hover{color:var(--text)}
 
 .callouts{position:absolute;inset:0;pointer-events:none}
 .callouts svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
@@ -217,6 +243,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--scan);bo
   .chart,.chart-key{display:none}
   .tag{padding:4px}
   .tag span{display:none}
+  .stills picture{transform-origin:50% 30%}
+  .stills img{object-position:50% 30%}
+  .motion{top:calc(env(safe-area-inset-top,0px) + 72px);bottom:auto;height:32px}
 }
 @media (max-width:620px){.services{grid-template-columns:1fr}.row2{grid-template-columns:1fr}.after{--cell:64px}.makes li{height:88px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
@@ -252,11 +281,22 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--scan);bo
 </header>
 
 <div class="cursor" id="cursor" aria-hidden="true">Scroll to explore</div>
+<button class="motion" id="motion" type="button" role="switch" aria-checked="true" data-motion><i aria-hidden="true"></i><span>Animation</span></button>
 
 <main id="top">
   <section class="scene" id="scene">
     <div class="stage" id="stage">
       <canvas id="gl" role="img" aria-label="3D model of a truck engine control unit that opens up, gets scanned and remapped as you scroll"></canvas>
+      <!-- Used instead of the 3D scene on slow devices or with animation off: renders of the same scene, loaded only when needed -->
+      <div class="stills" id="stills" role="img" aria-label="A truck engine control unit that opens up, gets scanned and remapped as you scroll">
+        <picture><source media="(max-width: 819px)" data-srcset="/img/story/closed-m.webp"><img data-src="/img/story/closed-d.webp" alt=""></picture>
+        <picture><source media="(max-width: 819px)" data-srcset="/img/story/opening-m.webp"><img data-src="/img/story/opening-d.webp" alt=""></picture>
+        <picture><source media="(max-width: 819px)" data-srcset="/img/story/anatomy-m.webp"><img data-src="/img/story/anatomy-d.webp" alt=""></picture>
+        <picture><source media="(max-width: 819px)" data-srcset="/img/story/diagnose-m.webp"><img data-src="/img/story/diagnose-d.webp" alt=""></picture>
+        <picture><source media="(max-width: 819px)" data-srcset="/img/story/tune-m.webp"><img data-src="/img/story/tune-d.webp" alt=""></picture>
+        <picture><source media="(max-width: 819px)" data-srcset="/img/story/deliver-m.webp"><img data-src="/img/story/deliver-d.webp" alt=""></picture>
+        <div class="sweep" id="sweep"></div>
+      </div>
       <div class="vignette"></div>
       <div class="callouts" id="callouts" aria-hidden="true"><svg id="callout-lines"></svg></div>
       <ol class="rail" id="rail" aria-hidden="true">
@@ -433,7 +473,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--scan);bo
 
 <footer class="wrap site-foot">
   <span>CORE24 is a placeholder name · All figures are examples</span>
-  <span>Built with Three.js, GSAP ScrollTrigger and Lenis</span>
+  <span>Built with Three.js, GSAP ScrollTrigger and Lenis · <button class="foot-link" type="button" data-motion id="motion-foot">Turn animation off</button></span>
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.13.0/gsap.min.js"></script>
@@ -442,16 +482,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--scan);bo
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.4/dist/lenis.min.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
-import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-
 /* ============ shared setup ============ */
 const root = document.documentElement;
 const canvas = document.getElementById('gl');
@@ -459,18 +489,75 @@ const stageEl = document.getElementById('stage');
 const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FINE = matchMedia('(pointer: fine)').matches;
 const isSmall = () => innerWidth < 820;
-// Ambient occlusion is too heavy for phones, so it is desktop only
-const HQ = !isSmall();
 // Studio photo used for reflections; the built-in room stays as the fallback if it can't load
 const HDRI = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/studio_small_09_1k.hdr';
 
-const COL = {
-  scan: new THREE.Color('#38d4ff'),
-  heat: new THREE.Color('#ff8a1f'),
-  ok: new THREE.Color('#45e09a'),
-  bad: new THREE.Color('#ff5a4f'),
+/* ============ performance mode ============ */
+// full:   the whole 3D scene with every effect
+// lite:   the same scene without ambient occlusion and at a lower pixel ratio (several times cheaper)
+// static: no 3D at all; pre-rendered pictures of the scene blend into each other as you scroll
+// The browser can't report "how fast is this computer", so we guess from what it does tell us,
+// then measure the real frame rate (see the watchdog below) and step down if the guess was wrong.
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private mode */ } },
 };
-const G = { uni: { scan: { value: -1 }, base: { value: 0.05 }, time: { value: 0 } } };
+const PREF_KEY = 'core24-motion'; // 'on' / 'off': the visitor used the switch, always respected
+const TIER_KEY = 'core24-tier';   // 'lite' / 'static': the watchdog found this device too slow last time
+
+function probeGPU() {
+  // failIfMajorPerformanceCaveat refuses the context when the browser would draw in software (no usable GPU)
+  for (const strict of [true, false]) {
+    const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: strict });
+    if (!gl) continue;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return { ok: true, name, soft: !strict || /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name) };
+  }
+  return { ok: false, name: '', soft: true };
+}
+
+function pickMode(pref) {
+  if (pref === 'off') return 'static';
+  const gpu = probeGPU();
+  if (!gpu.ok) return 'static';
+  const forced = pref === 'on', learned = store.get(TIER_KEY);
+  const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 8;
+  if (!forced && (REDUCE || navigator.connection?.saveData || gpu.soft || cores <= 2 || mem <= 2 || learned === 'static')) return 'static';
+  // older integrated graphics: Intel HD/UHD (Iris Xe and Arc are fine) and old AMD APUs
+  const weakGPU = (/intel/i.test(gpu.name) && !/iris\(r\) xe|iris xe|arc/i.test(gpu.name)) || /radeon\(tm\) r[2-7]|radeon hd/i.test(gpu.name);
+  // a phone or small tablet, judged by the device's screen: the window can be narrow on a big computer too
+  // (a half-screen window, or developer tools open beside the page)
+  const phone = Math.min(screen.width, screen.height) < 820;
+  if (gpu.soft || learned || phone || cores <= 4 || mem <= 4 || weakGPU) return 'lite';
+  return 'full';
+}
+
+let pref = store.get(PREF_KEY);
+let mode = pickMode(pref);
+root.classList.add('fx-' + mode);
+const pixelRatio = () => Math.min(devicePixelRatio, mode === 'full' ? 1.75 : isSmall() ? 1.5 : 1);
+
+// Three.js is only downloaded when the 3D scene is actually used
+let THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass, GTAOPass, RoomEnvironment, RGBELoader, RoundedBoxGeometry;
+async function loadThree() {
+  if (THREE) return;
+  [THREE, { EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { GTAOPass }, { RoomEnvironment }, { RGBELoader }, { RoundedBoxGeometry }] = await Promise.all([
+    import('three'),
+    import('three/addons/postprocessing/EffectComposer.js'),
+    import('three/addons/postprocessing/RenderPass.js'),
+    import('three/addons/postprocessing/UnrealBloomPass.js'),
+    import('three/addons/postprocessing/OutputPass.js'),
+    import('three/addons/postprocessing/GTAOPass.js'),
+    import('three/addons/environments/RoomEnvironment.js'),
+    import('three/addons/loaders/RGBELoader.js'),
+    import('three/addons/geometries/RoundedBoxGeometry.js'),
+  ]);
+}
+
+let COL;
+const G ={ uni: { scan: { value: -1 }, base: { value: 0.05 }, time: { value: 0 } } };
 
 // Circuit board footprint, in scene units (1 unit is roughly 5 cm)
 const PW = 3.8, PD = 2.8;
@@ -490,11 +577,10 @@ function initRenderer() {
   try {
     r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   } catch (e) {
-    root.classList.add('no-gl');
     return false;
   }
   G.renderer = r;
-  r.setPixelRatio(Math.min(devicePixelRatio, isSmall() ? 1.5 : 1.75));
+  r.setPixelRatio(pixelRatio());
   r.toneMapping = THREE.ACESFilmicToneMapping;
   r.toneMappingExposure = 1.05;
 
@@ -1155,9 +1241,11 @@ function buildFX() {
   G.scene.add(G.dust);
 
   // The composer renders off-screen, which skips the browser's antialiasing, so give it multisampled buffers
+  const HQ = mode === 'full';
   const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: HQ ? 4 : 2 });
   const comp = (G.composer = new EffectComposer(G.renderer, rt));
   comp.addPass(new RenderPass(G.scene, G.camera));
+  // ambient occlusion is by far the most expensive effect, so only the full mode gets it
   if (HQ) {
     // contact darkening under chips, between fins and in the tray corners
     G.ao = new GTAOPass(G.scene, G.camera, 1, 1, undefined, { radius: 0.3, distanceExponent: 1.5, thickness: 1, scale: 1, samples: 16 });
@@ -1174,12 +1262,6 @@ function buildFX() {
 /* ============ scroll choreography ============ */
 gsap.registerPlugin(ScrollTrigger, SplitText);
 const $ = (id) => document.getElementById(id);
-
-const HAS_GL = initRenderer();
-if (HAS_GL) {
-  buildModel();
-  buildFX();
-}
 
 // Everything that animates lives in this object. GSAP scrubs it; the render loop reads it.
 const S = {
@@ -1233,6 +1315,34 @@ tl.to(S, { camX: 4.4, camY: 3.4, camZ: 7.6, tY: 0.35, duration: 1, ease: CAM_EAS
   .to(S, { flow: 0, duration: 0.2 }, 6.6)
   .set({}, {}, 7);
 
+// Static mode: the same story told with six renders of the scene. Each picture slowly pushes in
+// while it is on screen, and a scan line in the chapter colour crosses the screen as it blends
+// into the next one. Only opacity and transform change, which even old laptops do smoothly.
+const stills = [...document.querySelectorAll('#stills picture')];
+const sweep = $('sweep');
+// [blend starts, blend ends, colour of the scan line] for each change of picture
+const BLENDS = [[0.85, 1.25, '#38d4ff'], [1.6, 2.0, '#38d4ff'], [2.5, 2.9, '#38d4ff'], [4.1, 4.5, '#ff8a1f'], [5.85, 6.25, '#45e09a']];
+stills.forEach((pic, i) => {
+  const shownFrom = i ? BLENDS[i - 1][0] : 0, shownTo = i < BLENDS.length ? BLENDS[i][1] : 7;
+  tl.to(pic, { scale: 1.06, duration: shownTo - shownFrom, ease: 'none' }, shownFrom);
+});
+BLENDS.forEach(([a, b, color], i) => {
+  const d = b - a;
+  tl.to(stills[i], { autoAlpha: 0, duration: d, ease: 'power1.inOut' }, a)
+    .to(stills[i + 1], { autoAlpha: 1, duration: d, ease: 'power1.inOut' }, a)
+    .set(sweep, { '--sw': color, xPercent: -2 }, a - 0.01)
+    .to(sweep, { xPercent: 100, duration: d, ease: 'none' }, a)
+    .to(sweep, { autoAlpha: 1, duration: d * 0.3, ease: 'none' }, a)
+    .to(sweep, { autoAlpha: 0, duration: d * 0.3, ease: 'none' }, b - d * 0.3);
+});
+let stillsLoaded = false;
+function loadStills() {
+  if (stillsLoaded) return;
+  stillsLoaded = true;
+  document.querySelectorAll('#stills [data-srcset]').forEach((s) => (s.srcset = s.dataset.srcset));
+  document.querySelectorAll('#stills [data-src]').forEach((img) => (img.src = img.dataset.src));
+}
+
 const rail = $('rail');
 const railItems = [...rail.querySelectorAll('li')];
 const cache = {};
@@ -1254,13 +1364,18 @@ const sceneST = ScrollTrigger.create({
   scrub: REDUCE ? true : 1.5, animation: tl, onUpdate: (self) => updateRail(self.progress),
 });
 
-/* ---- smooth scrolling ---- */
+/* ---- smooth scrolling (3D modes only: on a slow machine the browser's own scrolling is smoother) ---- */
 let lenis = null;
-if (!REDUCE) {
-  lenis = new Lenis({ lerp: 0.075, wheelMultiplier: 0.9 });
-  lenis.on('scroll', ScrollTrigger.update);
-  gsap.ticker.add((time) => lenis.raf(time * 1000));
-  gsap.ticker.lagSmoothing(0);
+gsap.ticker.add((time) => lenis?.raf(time * 1000));
+gsap.ticker.lagSmoothing(0);
+function setSmoothScroll(on) {
+  if (on && !lenis) {
+    lenis = new Lenis({ lerp: 0.075, wheelMultiplier: 0.9 });
+    lenis.on('scroll', ScrollTrigger.update);
+  } else if (!on && lenis) {
+    lenis.destroy();
+    lenis = null;
+  }
 }
 document.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener('click', (e) => {
   const el = document.querySelector(a.getAttribute('href'));
@@ -1280,9 +1395,12 @@ document.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener('cli
 }));
 
 /* ---- headline reveals ---- */
-const heroSplit = SplitText.create('#hero-title', { type: 'words,chars', charsClass: 'ch', mask: 'words' });
+// split once the web fonts are in, so the letters are measured in the right font
+document.fonts.ready.then(() => {
+  const heroSplit = SplitText.create('#hero-title', { type: 'words,chars', charsClass: 'ch', mask: 'words' });
+  if (!REDUCE) gsap.from(heroSplit.chars, { yPercent: 110, duration: 1, ease: 'expo.out', stagger: 0.022, delay: 0.1 });
+});
 if (!REDUCE) {
-  gsap.from(heroSplit.chars, { yPercent: 110, duration: 1, ease: 'expo.out', stagger: 0.022, delay: 0.1 });
   gsap.from('.hero .eyebrow, .hero .lede, .hero .ctas, .hero .specs', { y: 16, opacity: 0, duration: 0.9, ease: 'power3.out', stagger: 0.07, delay: 0.4 });
 }
 document.fonts.ready.then(() => {
@@ -1351,18 +1469,21 @@ function updateHUD(t) {
 /* ---- 3D callout labels ---- */
 const calloutsEl = $('callouts'), linesSvg = $('callout-lines');
 const SVGNS = 'http://www.w3.org/2000/svg';
-const tags = HAS_GL ? G.anchors.map((a) => {
-  const el = document.createElement('div');
-  el.className = 'tag';
-  el.style.opacity = '1';
-  el.innerHTML = `<b>${a.k}</b><span>${a.label}</span>`;
-  calloutsEl.appendChild(el);
-  const line = document.createElementNS(SVGNS, 'line');
-  const dot = document.createElementNS(SVGNS, 'circle');
-  dot.setAttribute('r', '3');
-  linesSvg.append(line, dot);
-  return { ...a, el, line, dot };
-}) : [];
+let tags = [];
+function buildTags() {
+  tags = G.anchors.map((a) => {
+    const el = document.createElement('div');
+    el.className = 'tag';
+    el.style.opacity = '1';
+    el.innerHTML = `<b>${a.k}</b><span>${a.label}</span>`;
+    calloutsEl.appendChild(el);
+    const line = document.createElementNS(SVGNS, 'line');
+    const dot = document.createElementNS(SVGNS, 'circle');
+    dot.setAttribute('r', '3');
+    linesSvg.append(line, dot);
+    return { ...a, el, line, dot };
+  });
+}
 function updateCallouts(w, h) {
   put('labels', S.labels.toFixed(2), (v) => (calloutsEl.style.opacity = v));
   if (S.labels < 0.01) return;
@@ -1380,7 +1501,7 @@ function updateCallouts(w, h) {
 
 /* ---- layout, pointer, cursor label ---- */
 function layout() {
-  if (!HAS_GL) return;
+  if (!G.composer) return;
   const w = stageEl.clientWidth, h = stageEl.clientHeight, a = w / h;
   G.renderer.setSize(w, h, false);
   G.composer.setSize(w, h);
@@ -1469,15 +1590,53 @@ addEventListener('resize', fadeCrosses);
 document.fonts.ready.then(fadeCrosses);
 
 /* ============ render loop ============ */
+const motionBtn = $('motion'), motionFoot = $('motion-foot'), motionLabel = motionBtn.querySelector('span');
 let visible = true, last = performance.now();
-ScrollTrigger.create({ trigger: '#scene', start: 'top bottom', end: 'bottom top', onToggle: (s) => (visible = s.isActive) });
-const tgt = HAS_GL ? new THREE.Vector3() : null, tint = HAS_GL ? new THREE.Color() : null;
+const onScene = (s) => {
+  visible = s.isActive;
+  motionBtn.classList.toggle('away', !visible);
+};
+ScrollTrigger.create({ trigger: '#scene', start: 'top bottom', end: 'bottom top', onToggle: onScene, onRefresh: onScene });
+let tgt = null, tint = null;
+
+// Frame-rate watchdog. While the 3D scene is drawing, it counts frames in 2-second windows.
+// Two slow windows in a row (or one very slow one) step down a level: full -> lite -> static.
+// The result is remembered, so the next visit starts at the right level straight away.
+const watch = { t0: 0, n: 0, slow: 0, warmUntil: 0, paused: true };
+function watchFrame(now) {
+  // restart after a pause (scene scrolled away, tab hidden) and skip the first seconds,
+  // when shaders compile and the reflection photo is decoded
+  if (watch.paused || now < watch.warmUntil) {
+    watch.paused = false;
+    watch.t0 = now;
+    watch.n = 0;
+    return;
+  }
+  watch.n++;
+  const span = now - watch.t0;
+  if (span < 2000) return;
+  const fps = (watch.n * 1000) / span;
+  watch.t0 = now;
+  watch.n = 0;
+  watch.slow = fps < (mode === 'full' ? 28 : 20) ? watch.slow + 1 : 0;
+  if (watch.slow >= 2 || fps < 8) {
+    // full can always drop to lite; lite drops to static only if the visitor didn't turn animation on themselves
+    const next = mode === 'full' ? 'lite' : pref === 'on' ? null : 'static';
+    if (!next) return;
+    store.set(TIER_KEY, next);
+    setMode(next, true);
+  }
+}
 
 function frame() {
   const now = performance.now(), dt = Math.min((now - last) / 1000, 0.05), t = now / 1000;
   last = now;
   updateHUD(t);
-  if (!HAS_GL || !visible || document.hidden) return;
+  if (!G.composer || mode === 'static' || !visible || document.hidden) {
+    watch.paused = true;
+    return;
+  }
+  watchFrame(now);
   const w = stageEl.clientWidth, h = stageEl.clientHeight, idle = REDUCE ? 0 : 1;
 
   mouse.sx += (mouse.x - mouse.sx) * 0.05;
@@ -1563,6 +1722,93 @@ function frame() {
 }
 gsap.ticker.add(frame);
 updateRail(0);
+
+/* ============ switching modes ============ */
+// Builds the 3D scene the first time it is needed (downloads Three.js too)
+async function start3D() {
+  await loadThree();
+  COL = {
+    scan: new THREE.Color('#38d4ff'),
+    heat: new THREE.Color('#ff8a1f'),
+    ok: new THREE.Color('#45e09a'),
+    bad: new THREE.Color('#ff5a4f'),
+  };
+  if (!initRenderer()) throw new Error('WebGL is not available');
+  buildModel();
+  buildFX();
+  buildTags();
+  tgt = new THREE.Vector3();
+  tint = new THREE.Color();
+}
+
+let switching = false, noteTimer = 0;
+async function setMode(next, auto = false) {
+  switching = true;
+  updateSwitch();
+  // set first: the renderer and the effects read it while the scene is built
+  mode = next;
+  if (next !== 'static' && !G.composer) {
+    try {
+      await start3D();
+    } catch (e) {
+      console.warn('3D scene unavailable, showing pictures instead', e);
+      next = 'static';
+    }
+  }
+  // stepping down from full to lite: drop ambient occlusion (the scene was built with it, so remove the pass).
+  // Static keeps it: nothing is drawn then, and switching back on returns to full.
+  if (next === 'full' && G.composer && !G.ao) next = 'lite';
+  if (next === 'lite' && G.ao) {
+    G.composer.removePass(G.ao);
+    G.ao.dispose();
+    G.ao = null;
+  }
+  mode = next;
+  root.classList.remove('fx-full', 'fx-lite', 'fx-static');
+  root.classList.add('fx-' + mode);
+  if (G.composer) {
+    G.renderer.setPixelRatio(pixelRatio());
+    G.composer.setPixelRatio(pixelRatio());
+    layout();
+  }
+  if (mode === 'static') loadStills();
+  setSmoothScroll(mode !== 'static' && !REDUCE);
+  watch.paused = true;
+  watch.slow = 0;
+  watch.warmUntil = performance.now() + 2500;
+  switching = false;
+  updateSwitch();
+  if (auto && mode === 'static') {
+    // tell the visitor why the animation stopped, and that the switch can bring it back
+    motionBtn.classList.add('note');
+    motionLabel.textContent = 'Paused for speed';
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => {
+      motionBtn.classList.remove('note');
+      updateSwitch();
+    }, 6000);
+  }
+}
+
+function updateSwitch() {
+  const on = mode !== 'static';
+  motionBtn.setAttribute('aria-checked', on);
+  motionBtn.setAttribute('aria-busy', switching);
+  motionLabel.textContent = switching ? 'Loading' : 'Animation';
+  motionBtn.title = on ? 'Turn the 3D animation off' : 'Turn the 3D animation on';
+  motionFoot.textContent = on ? 'Turn animation off' : 'Turn animation on';
+}
+
+document.querySelectorAll('[data-motion]').forEach((b) => b.addEventListener('click', () => {
+  if (switching) return;
+  clearTimeout(noteTimer);
+  motionBtn.classList.remove('note');
+  pref = mode === 'static' ? 'on' : 'off';
+  store.set(PREF_KEY, pref);
+  setMode(pref === 'on' ? pickMode('on') : 'static');
+}));
+
+setMode(mode);
 </script>
 
 <script src="/js/menu.js"></script>
